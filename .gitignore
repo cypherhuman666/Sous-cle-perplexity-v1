@@ -1,0 +1,6 @@
+# Ne jamais publier de données personnelles
+souscle-*.json
+souscle-*.csv
+souscle-*.ics
+*.bak
+vendor/

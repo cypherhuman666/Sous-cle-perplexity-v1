@@ -1,0 +1,4 @@
+const C='souscle-v6',F=['./','index.html','app.js','pure.js','ext.js','ext2.js','ext3.js','style.css','manifest.json','icon.svg','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','installer.html','installer.js'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('souscle-v')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)))});
