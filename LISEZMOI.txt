@@ -1,0 +1,9 @@
+Sous Clé - mise à jour 1.4 (à ajouter par-dessus la 1.3)
+
+1. Sur GitHub, dans votre dépôt : Add file > Upload files.
+2. Glissez ces DEUX fichiers : index.html (remplace l'ancien) et ext5.js (nouveau).
+3. Commit changes. Attendez 1 minute.
+4. Sur le téléphone : ouvrez l'app, puis Plus > Réglages > Actualiser l'application
+   (ou ouvrez .../refresh.html). Le numéro affiché en bas du déverrouillage doit être 1.4.0.
+
+Rien d'autre n'est modifié. Vos données ne sont pas touchées.
