@@ -55,13 +55,19 @@ const HELP=`<h2 style="margin:4px 0">❓ Aide</h2>
 <p class="muted"><small>Sous Clé ${APPV3}</small></p>`;
 /* filet de sécurité d'affichage + assistant au premier lancement */
 const _r4=render;
-render=()=>{try{const help=tab==='help';if(help)tab='rules';_r4();if(help){tab='help';const m=$('#m');if(m){m.innerHTML=HELP;m.insertAdjacentHTML('afterbegin','<button class="ghost" id="bk">← Plus</button>');$('#bk').onclick=()=>{tab='plus';render()}}}}
- catch(e){plog('render-fail',e.message);const html=`<div class="card"><h3>Cet écran n'a pas pu s'afficher</h3><p class="muted">${esc(e.message)}</p><button id="rt">Retour à l'accueil</button></div>`,m=$('#m');
-  if(m)m.innerHTML=html;else{const a=$('#app');if(a)a.innerHTML='<main>'+html+'</main>'}const b=$('#rt');if(b)b.onclick=()=>{tab='home';view=null;EV.edit=null;render()}}
+render=()=>{try{const help=tab==='help';if(help)tab='rules';_r4();if(help){tab='help';const m=$('#m');if(m){m.innerHTML=HELP+'<button class="sec" id="rf3">🔄 Actualiser l\'application</button>';m.insertAdjacentHTML('afterbegin','<button class="ghost" id="bk">← Plus</button>');const r3=$('#rf3');if(r3)r3.onclick=refreshApp;$('#bk').onclick=()=>{tab='plus';render()}}}}
+ catch(e){plog('render-fail',e.message);const html=`<div class="card"><h3>Cet écran n'a pas pu s'afficher</h3><p class="muted">${esc(e.message)}</p><button id="rt">Retour à l'accueil</button><button class="sec" id="rf4">🔄 Actualiser l'application</button></div>`,m=$('#m');
+  if(m)m.innerHTML=html;else{const a=$('#app');if(a)a.innerHTML='<main>'+html+'</main>'}const b=$('#rt');if(b)b.onclick=()=>{tab='home';view=null;EV.edit=null;render()};const r4=$('#rf4');if(r4)r4.onclick=refreshApp}
  if(KEY&&SET&&!SET.onboarded&&!WZ_SHOWN){WZ_SHOWN=true;wizard()}};
 const _lock6=lock;lock=()=>{WZ_SHOWN=false;_lock6()};
 
 /* mises à jour fiables (GitHub Pages) + numéro de version visible */
+async function refreshApp(){if(!confirm("Actualiser l'application ?\n\nLe cache est vidé et la dernière version est rechargée. Vos données (coffre, papiers, budget) ne sont PAS touchées."))return;
+ try{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('souscle-v')).map(k=>caches.delete(k)))}catch(e){}
+ try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}
+ location.replace(location.pathname+'?r='+Date.now())}
 const _rl=renderLock;
-renderLock=async a=>{await _rl(a);a.insertAdjacentHTML('beforeend','<p class="muted" style="text-align:center"><small>Sous Clé '+APPV3+'</small></p>')};
+renderLock=async a=>{await _rl(a);a.insertAdjacentHTML('beforeend','<p class="muted" style="text-align:center"><small>Sous Clé '+APPV3+'</small><br><button class="ghost" id="rfx">🔄 Actualiser l\'application</button></p>');const b=$('#rfx');if(b)b.onclick=refreshApp};
+const _vSet6=vSet;
+vSet=()=>{_vSet6();$('#m').insertAdjacentHTML('beforeend','<div class="card"><b>Mise à jour</b><p class="muted"><small>Version '+APPV3+'. Si un écran est vide ou si une nouveauté n\'apparaît pas, actualisez : le cache est vidé et la dernière version est rechargée. Vos données restent intactes.</small></p><button id="rf2">🔄 Actualiser l\'application</button></div>');const b=$('#rf2');if(b)b.onclick=refreshApp};
 if('serviceWorker'in navigator){let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!KEY){rl=true;location.reload()}});navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})}

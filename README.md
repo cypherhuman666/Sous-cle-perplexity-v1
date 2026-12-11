@@ -12,6 +12,9 @@ Coffre local et chiffré pour les papiers, garanties, contrats, véhicules et bu
 ## Mise à jour depuis une ancienne version
 Avant d'envoyer les nouveaux fichiers, **supprimez les anciens fichiers du dépôt** (sauf `.git`), pour éviter de mélanger deux versions. Sur le téléphone : fermez l'application, rouvrez-la deux fois ; le numéro de version s'affiche en bas de l'écran de déverrouillage. Si l'ancienne version persiste : réglages du navigateur → données du site → « Effacer le cache » (ne supprimez pas les données du site, elles contiennent votre coffre).
 
+## Actualiser l'application
+Dans l'app : écran de déverrouillage, Réglages ou Aide → **🔄 Actualiser l'application**. Si l'app ne s'ouvre plus : ouvrez `.../refresh.html`. Dans tous les cas, vos données ne sont pas touchées.
+
 ## Bon à savoir
 - Le site est public, mais il ne contient aucune donnée : chacun a son propre coffre local, sur son appareil.
 - Pas de compte, pas de synchronisation : **faites régulièrement une sauvegarde** (Plus → Réglages → Exporter) et gardez-la hors du dépôt.

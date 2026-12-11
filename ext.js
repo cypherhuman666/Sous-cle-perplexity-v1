@@ -1,4 +1,5 @@
 "use strict";
+let vBiens,vDossier,vScan;
 const EXT_V='1.0.0';
 const IDX={map:new Map(),toks:new Map(),awake:new Set(),gen:0,p:Promise.resolve()};
 const today=()=>SC.iso(new Date()),dormant=r=>r.cat==='Paie'&&(r.date||'').slice(0,4)<String(new Date().getFullYear());
