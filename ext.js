@@ -4,10 +4,8 @@ const EXT_V='1.0.0';
 const IDX={map:new Map(),toks:new Map(),awake:new Set(),gen:0,p:Promise.resolve()};
 const today=()=>SC.iso(new Date()),dormant=r=>r.cat==='Paie'&&(r.date||'').slice(0,4)<String(new Date().getFullYear());
 const hex=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
-/* journal enrichi */
 plog=(ev,info)=>{const e={t:new Date().toISOString(),v:EXT_V,pf:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'?',ev,info:String(info||'').slice(0,120)};LOG.push(e);if(LOG.length>200)LOG.shift();
  if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(s=>{e.q=Math.round((s.usage||0)/1e6)+'/'+Math.round((s.quota||0)/1e6)+'Mo'}).catch(()=>{});try{localStorage.setItem('sc_log',JSON.stringify(LOG))}catch(x){}};
-/* index de recherche : en RAM pendant la session, jamais persisté */
 function idxAdd(id,tokens){let s=IDX.toks.get(id);if(!s){s=new Set();IDX.toks.set(id,s)}for(const t of tokens){s.add(t);let m=IDX.map.get(t);if(!m){m=new Set();IDX.map.set(t,m)}m.add(id)}}
 function idxDel(id){const s=IDX.toks.get(id);if(s)for(const t of s){const m=IDX.map.get(t);if(m){m.delete(id);if(!m.size)IDX.map.delete(t)}}IDX.toks.delete(id);IDX.awake.delete(id)}
 const metaToks=r=>SC.tok([r.titre,r.cat,r.pour,r.bien,r.contrat,r.notes,r.date,r.echeance,r.montant,r.txt].join(' '));
@@ -24,7 +22,6 @@ async function searchQ(q,f){const terms=SC.tok(q);let L=RECS;
  return L.filter(r=>(!f.cat||r.cat===f.cat)&&(!f.pour||r.pour===f.pour)&&(!f.from||(r.date||'')>=f.from)&&(!f.to||(r.date||'')<=f.to)&&(!f.min||Number(r.montant)>=f.min)&&(!f.max||Number(r.montant)<=f.max)&&(!f.ech||r.echeance))}
 function findDup(hash,set,except){for(const r of RECS){if(r.id===except)continue;if(hash&&r.hash===hash)return{r,t:'identique'}}
  if(set&&set.size>=15)for(const r of RECS){if(r.id===except)continue;const s=IDX.toks.get(r.id);if(s&&s.size>=15&&SC.jacc(set,s)>=.85)return{r,t:'quasi identique'}}return null}
-/* écriture transactionnelle record + fichier + texte */
 save=async(rec,fileBytes,txt)=>{rec.maj=Date.now();delete rec.txt;const old=RECS.find(r=>r.id===rec.id);
  if(txt!==undefined)rec.hasTxt=!!txt;else if(old)rec.hasTxt=old.hasTxt;
  const e=await encJ(KEY,rec.id,CFG.v,rec),b=fileBytes?await encB(KEY,'f_'+rec.id,CFG.v,fileBytes):null,tb=txt?await encB(KEY,'t_'+rec.id,CFG.v,enc8.encode(txt)):null;
@@ -32,24 +29,10 @@ save=async(rec,fileBytes,txt)=>{rec.maj=Date.now();delete rec.txt;const old=RECS
  catch(err){plog('save-fail',err.name);throw new Error(err.name==='QuotaExceededError'?'Espace insuffisant. Libérez de la place ou passez en mode index seul.':'Écriture annulée, vos données sont intactes.')}
  const i=RECS.findIndex(x=>x.id===rec.id);if(i>=0)RECS[i]=rec;else RECS.push(rec);
  idxDel(rec.id);idxAdd(rec.id,metaToks(rec));if(txt){idxAdd(rec.id,SC.tok(txt));IDX.awake.add(rec.id)}touch()};
-const _rm=removeRec;
 removeRec=async id=>{await T(['recs','blobs'],'readwrite',t=>{t.objectStore('recs').delete(id);t.objectStore('blobs').delete('f_'+id);t.objectStore('blobs').delete('t_'+id)});RECS=RECS.filter(r=>r.id!==id);idxDel(id)};
-/* OCR / PDF : moteurs locaux optionnels (dossier vendor/) */
 const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('absent'));document.head.appendChild(s)});
-async function ocrImage(src,onp){
- if(!window.Tesseract){try{await loadScript('vendor/tesseract/tesseract.min.js')}catch(e){}}
- if(window.Tesseract){const w=await Tesseract.createWorker('fra',1,{workerPath:'vendor/tesseract/worker.min.js',corePath:'vendor/tesseract/',langPath:'vendor/tesseract/',workerBlobURL:false,gzip:false,logger:m=>onp&&m.progress!=null&&onp(m.progress)});
-  try{return(await w.recognize(src)).data.text}finally{await w.terminate()}}
- if('TextDetector'in window){const r=await new TextDetector().detect(await createImageBitmap(src));return r.map(x=>x.rawValue).join('\n')}
- throw new Error('Moteur OCR non installé (voir LISEZMOI.md, dossier vendor/). Saisissez le texte à la main.')}
-async function pdfText(bytes,onp){
- if(!window.pdfjsLib){try{await loadScript('vendor/pdfjs/pdf.min.js')}catch(e){throw new Error('PDF.js non installé (voir LISEZMOI.md, dossier vendor/).')}}
- pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.min.js';
- const doc=await pdfjsLib.getDocument({data:new Uint8Array(bytes.slice(0))}).promise;let out='';
- for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i);let t=(await p.getTextContent()).items.map(x=>x.str).join(' ').trim();
-  if(t.length<20){const vp=p.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;t=await ocrImage(c,x=>onp&&onp((i-1+x)/doc.numPages))}
-  out+=t+'\n';onp&&onp(i/doc.numPages)}return out}
-/* scanner */
+async function ocrImage(src,onp){throw new Error('OCR')}
+async function pdfText(bytes,onp){throw new Error('PDF')}
 const SCAN={pages:[],stream:null,bw:true,clean:true,crop:true};
 function fitCanvas(s,max){const k=Math.min(1,max/Math.max(s.width,s.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(s.width*k));c.height=Math.max(1,Math.round(s.height*k));c.getContext('2d').drawImage(s,0,0,c.width,c.height);return c}
 function grayOf(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,g=new Uint8ClampedArray(c.width*c.height);for(let i=0;i<g.length;i++)g[i]=(d[4*i]*77+d[4*i+1]*150+d[4*i+2]*29)>>8;return g}
@@ -87,23 +70,21 @@ vScan=async()=>{const m=$('#m');
   const pages=[];for(const c of SCAN.pages)pages.push({jpeg:await toJpeg(c),w:c.width,h:c.height});const bytes=SC.buildPDF(pages).buffer;
   let txt='';try{for(let i=0;i<SCAN.pages.length;i++){st.textContent=`Lecture (OCR) page ${i+1}/${SCAN.pages.length}…`;txt+=await ocrImage(SCAN.pages[i])+'\n'}}catch(e){st.textContent=e.message}
   const f={name:'scan-'+today()+'.pdf',type:'application/pdf',size:bytes.byteLength};view={pending:{bytes,file:f,txt,hash:await hex(bytes)}};SCAN.pages=[];stopCam();tab='add';render()}};
-/* rendu & navigation */
+
 const TABS=[['home','Accueil'],['docs','Papiers'],['add','Ajouter'],['scan','Scanner'],['biens','Biens'],['dos','Dossiers'],['set','Réglages']];
 render=()=>{const a=$('#app');if(!db){a.innerHTML='<main><div class="card">Chargement…</div></main>';return}
  if(!KEY){stopCam();return renderLock(a)}
  a.innerHTML=`<header><b>Sous Clé</b><span><button class="sec" style="width:auto" id="lk">🔒 Verrouiller</button></span></header><nav>${TABS.map(([k,l])=>`<button data-t="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</nav><main id="m"></main>`;
  $('#lk').onclick=lock;a.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(tab==='scan')stopCam();tab=b.dataset.t;view=null;render()});
  ({home:vHome,docs:vDocs,add:()=>vForm(view&&view.rec),scan:vScan,biens:vBiens,dos:vDossier,set:vSet})[tab]()};
-/* papiers + recherche multi-critères */
 vDocs=()=>{const m=$('#m');m.innerHTML=`<input id="q" type="search" placeholder="Rechercher (mots, contrat, bien, texte…)"><div class="row"><select id="fc"><option value="">Catégories</option>${CATS.map(c=>`<option>${c}</option>`).join('')}</select><select id="fp"><option value="">Personnes</option>${SET.persons.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
  <div class="row"><input id="d1" type="date" title="Du"><input id="d2" type="date" title="Au"></div><div class="row"><input id="m1" type="number" placeholder="Montant min"><input id="m2" type="number" placeholder="Montant max"></div><label><input type="checkbox" id="fe" style="width:auto"> Avec échéance seulement</label><small id="tm"></small><div id="l"></div>`;
  let seq=0;const draw=async()=>{const s=++seq,t0=performance.now();$('#tm').textContent='…';
   const r=await searchQ($('#q').value,{cat:$('#fc').value,pour:$('#fp').value,from:$('#d1').value,to:$('#d2').value,min:+$('#m1').value||0,max:+$('#m2').value||0,ech:$('#fe').checked});if(s!==seq)return;
   r.sort((a,b)=>(b.date||'').localeCompare(a.date||''));$('#tm').textContent=`${r.length} résultat(s) · ${Math.round(performance.now()-t0)} ms`;
-  $('#l').innerHTML=r.map(x=>`<div class="card" data-id="${x.id}"><b>${esc(x.titre)}</b>${x.demo?' <span class="tag">exemple</span>':''}<br><span class="tag">${esc(x.cat)}</span><span class="tag">${esc(x.pour)}</span><small>${esc(x.date||'')} ${x.montant?'· '+eur(x.montant):''} ${x.file?'· 📎':''}</small></div>`).join('')||'<p class="muted">Aucun papier.</p>';
+  $('#l').innerHTML=r.map(x=>`<div class="card" data-id="${esc(x.id)}"><b>${esc(x.titre)}</b>${x.demo?' <span class="tag">exemple</span>':''}<br><span class="tag">${esc(x.cat)}</span><span class="tag">${esc(x.pour)}</span><small>${esc(x.date||'')} ${x.montant?'· '+eur(x.montant):''} ${x.file?'· 📎':''}</small></div>`).join('')||'<p class="muted">Aucun papier.</p>';
   $('#l').querySelectorAll('.card').forEach(c=>c.onclick=()=>{view={rec:RECS.find(r=>r.id===c.dataset.id)};tab='add';render()})};
  m.querySelectorAll('input,select').forEach(i=>i.oninput=draw);draw()};
-/* formulaire avec provenance, confiance, doublons */
 vForm=async rec=>{const m=$('#m'),n=!rec,P=(view&&view.pending)||null;
  rec=rec||{id:uid(),cat:'Autre',pour:SET.persons[0],date:today()};let txt=P?P.txt||'':'';
  if(!n&&rec.hasTxt){try{txt=await readTxt(rec.id)}catch(e){plog('txt-fail')}}
@@ -136,7 +117,7 @@ vForm=async rec=>{const m=$('#m'),n=!rec,P=(view&&view.pending)||null;
    const t=(fmeta.type==='application/pdf'||/\.pdf$/i.test(fmeta.name))?await pdfText(bytes,onp):await ocrImage(new Blob([bytes],{type:fmeta.type}),onp);$('#f_txt').value=t;analyze()}catch(e){setSt(e.message)}};
  $('#rd').onclick=readIt;
  if($('#fi'))$('#fi').onchange=async e=>{const F=e.target.files[0];if(!F)return;if(F.size>25e6)return setSt('Fichier trop volumineux (25 Mo max).');
-  bytes=await F.arrayBuffer();fmeta={name:F.name,type:F.type||'application/octet-stream',size:F.size};hash=await hex(bytes);if(dupCheck()&&0){}readIt()};
+  bytes=await F.arrayBuffer();fmeta={name:F.name,type:F.type||'application/octet-stream',size:F.size};hash=await hex(bytes);readIt()};
  if(P&&P.txt)analyze();else if(P)dupCheck();
  if($('#op'))$('#op').onclick=()=>openFile(rec).catch(e=>$('#err').textContent=e.message);
  if($('#rm'))$('#rm').onclick=async()=>{if(confirm('Supprimer ce papier ?')){await removeRec(rec.id);view=null;tab='docs';render()}};
@@ -149,7 +130,6 @@ vForm=async rec=>{const m=$('#m'),n=!rec,P=(view&&view.pending)||null;
   const keep=mode==='complet'||(mode==='hybride'&&$('#keep').checked);let keepBytes=null;
   if(bytes&&keep){keepBytes=bytes;o.file=fmeta;o.hash=hash}else if(bytes){delete o.file;o.hash=hash}
   await save(o,keepBytes,$('#f_txt').value);view=null;tab='docs';render()}catch(e){$('#err').textContent=e.message}}};
-/* moteur métier */
 coutBien=()=>{const o={};RECS.filter(r=>r.bien&&r.montant&&r.cat!=='Paie'&&!r.prelev).forEach(r=>{const y=(r.date||'').slice(0,4)||'?';(o[r.bien]=o[r.bien]||{});o[r.bien][y]=(o[r.bien][y]||0)+Number(r.montant)});return o};
 function prelevs(){return RECS.filter(r=>r.prelev&&r.montant).map(r=>({r,d:SC.nextPrelev(+r.prelev)})).sort((a,b)=>a.d.localeCompare(b.d))}
 function revenus(){const set=new Set(RECS.filter(r=>r.cat==='Paie'&&r.date).map(r=>r.date.slice(0,7))),ks=[...set].sort().slice(-12);const miss=[];
@@ -167,12 +147,11 @@ vBiens=()=>{const m=$('#m'),bs=[...new Set(RECS.map(r=>r.bien).filter(Boolean))]
   <small>Documents liés (${L.length}) : ${L.map(r=>esc(r.titre)).join(' · ')}</small></div>`}).join('')||'<div class="card muted">Renseignez le champ « Bien » (ex. Clio, lave-linge) sur vos papiers pour les croiser.</div>'};
 let DOSV={t:'location',p:''};
 vDossier=()=>{const m=$('#m');m.innerHTML=`<div class="card"><b>Dossier administratif</b><select id="dt">${Object.entries(SC.DOSSIERS).map(([k,v])=>`<option value="${k}" ${k===DOSV.t?'selected':''}>${v.label}</option>`).join('')}</select><select id="dp"><option value="">Toutes personnes</option>${SET.persons.map(p=>`<option ${p===DOSV.p?'selected':''}>${esc(p)}</option>`).join('')}</select><div id="ck"></div><button id="pr">Dossier à imprimer (PDF via impression)</button></div>`;
- const draw=()=>{DOSV={t:$('#dt').value,p:$('#dp').value};const d=SC.DOSSIERS[DOSV.t],c=SC.dossier(RECS,d,DOSV.p);
+ const draw=()=>{DOSV={t:$('#dt').value||'location',p:$('#dp').value};const d=SC.DOSSIERS[DOSV.t],c=SC.dossier(RECS,d,DOSV.p);
   $('#ck').innerHTML=c.map(x=>`<p>${x.ok?'✅':'❌'} <b>${esc(x.req.l)}</b>${x.ok?'':' — <span class="late">manquant ('+x.n+'/'+x.req.min+')</span>'}<br><small>${x.found.map(r=>esc(r.titre)+' ('+esc(r.date||'')+')').join(' · ')}</small></p>`).join('');
   $('#pr').onclick=()=>printHTML(`<h1>${esc(d.label)}</h1><p>${esc(DOSV.p||'Foyer')} — préparé le ${today()}</p>${c.map(x=>`<h3>${x.ok?'☑':'☐'} ${esc(x.req.l)}</h3><ul>${x.found.map(r=>`<li>${esc(r.titre)} — ${esc(r.date||'')}${r.contrat?' — n° '+esc(r.contrat):''}</li>`).join('')}</ul>${x.ok?'':'<p><b>PIÈCE MANQUANTE</b></p>'}`).join('')}`)};
  $('#dt').onchange=$('#dp').onchange=draw;draw()};
 function printHTML(h){let p=$('#print');if(!p){p=document.createElement('div');p.id='print';document.body.appendChild(p)}p.innerHTML=h;window.print();setTimeout(()=>p.innerHTML='',800)}
-/* réglages v1.0 */
 const _vSet=vSet;
 vSet=()=>{_vSet();SET.ref=SET.ref||{lep:10000,date:'2026-01-01'};const fails=LOG.filter(l=>/fail/.test(l.ev));
  $('#m').insertAdjacentHTML('beforeend',`<div class="card"><b>Référentiel</b><div class="row"><input id="rl" type="number" value="${SET.ref.lep}"><input id="rd2" type="date" value="${esc(SET.ref.date)}"></div><button id="rs" class="sec">Mettre à jour le plafond LEP</button></div>
@@ -186,7 +165,6 @@ async function demo(){const d=(k)=>{const x=new Date();x.setDate(x.getDate()+k);
  const L=[...[1,2,3].map(k=>({titre:'Fiche de paie '+mo(k).slice(0,7),cat:'Paie',pour:SET.persons[0],date:mo(k),montant:'2150.00'})),{titre:'Assurance auto Clio',cat:'Assurance',pour:SET.persons[0],date:d(-300),echeance:d(45),bien:'Clio',montant:'42.50',prelev:'31',contrat:'AUTO-778812'},
   {titre:'Facture entretien Clio',cat:'Facture',pour:SET.persons[0],date:d(-90),bien:'Clio',montant:'389.90'},{titre:'Garantie lave-linge',cat:'Garantie',pour:SET.persons[1]||SET.persons[0],date:d(-700),echeance:d(20),bien:'Lave-linge'},{titre:'Carte grise Clio',cat:'Véhicule',pour:SET.persons[0],date:d(-900),bien:'Clio'},{titre:'Avis d\'imposition',cat:'Impôts',pour:SET.persons[0],date:d(-120)},{titre:'Quittance de loyer',cat:'Logement',pour:SET.persons[0],date:mo(1)},{titre:'Carte nationale d\'identité',cat:'Identité',pour:SET.persons[0],date:d(-1000)}];
  for(const r of L)await save({id:uid(),demo:true,...r},null,'Exemple '+r.titre+' document de démonstration')}
-/* tests de recette */
 async function runTests(){const out=[],ok=(n,v,i='')=>out.push((v?'✓ ':'✗ ')+n+(i?' — '+i:''));
  try{const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']),o=await encB(k,'x',1,enc8.encode('secret'));ok('Chiffrement aller-retour',dec8.decode(await decB(k,o,1))==='secret');
   const bad={...o,ct:(()=>{const u=new Uint8Array(o.ct.slice(0));u[0]^=1;return u.buffer})()};let r1=false;try{await decB(k,bad,1)}catch(e){r1=true}ok('Altération détectée (GCM)',r1);
@@ -201,12 +179,10 @@ async function runTests(){const out=[],ok=(n,v,i='')=>out.push((v?'✓ ':'✗ ')
  const t1=performance.now();let c=0;for(const [k,v] of mp)if(k.startsWith('mot12'))c+=v.size;const t2=performance.now();ok('Index 500 documents',t1-t0<1000,Math.round(t1-t0)+' ms');ok('Recherche 500 documents',t2-t1<2000,Math.round(t2-t1)+' ms');
  ok('Aucun orphelin',(await integrity()).length===0);$('#tres').innerHTML=out.map(esc).join('<br>')}
 
-/* ===================== v1.0.1 : durcissement, moteurs locaux, design ===================== */
 if(window.top!==window.self){document.documentElement.innerHTML='';throw new Error('frame')}
 const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)};
 async function busy(msg,fn){let o=$('#busy');if(!o){o=document.createElement('div');o.id='busy';document.body.appendChild(o)}o.innerHTML='<div class="spin"></div><p></p>';o.querySelector('p').textContent=msg;o.className='on';
  await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,20)));try{return await fn()}finally{o.className=''}}
-/* --- sécurité --- */
 const _lock=lock;
 lock=()=>{IDX.gen++;IDX.map.clear();IDX.toks.clear();IDX.awake.clear();SCAN.pages=[];stopCam();DOSV={t:'location',p:''};const p=$('#print');if(p)p.innerHTML='';document.querySelectorAll('input[type=password],textarea').forEach(i=>i.value='');_lock()};
 destroyAll=async()=>{try{await T(['cfg'],'readwrite',t=>t.objectStore('cfg').clear())}catch(e){}
@@ -233,8 +209,7 @@ openFile=async rec=>{const b=await getOne('blobs','f_'+rec.id);if(!b)throw new E
  if(safe)a.target='_blank';else a.download=String(rec.file.name).replace(/[^\w.\- ]/g,'_');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 const _save2=save;
 save=async(r,b,t)=>{if(t&&t.length>200000)t=t.slice(0,200000);await _save2(r,b,t);if(!r.demo)toast('Enregistré ✓')};
-/* --- moteurs locaux --- */
-const ENG_CACHE='souscle-engines',ENG_FILES={ocr:['vendor/tesseract/tesseract.min.js','vendor/tesseract/worker.min.js','vendor/tesseract/tesseract-core-simd-lstm.wasm.js','vendor/tesseract/tesseract-core-lstm.wasm.js','vendor/tesseract/fra.traineddata.gz'],pdf:['vendor/pdfjs/pdf.min.js','vendor/pdfjs/pdf.worker.min.js']};
+const ENG_CACHE='souscle-engines',ENG_FILES={ocr:['vendor/tesseract/tesseract.min.js','vendor/tesseract/worker.min.js','vendor/tesseract/tesseract-core-simd-lstm.wasm.js','vendor/tesseract/tesseract-core-lstm.wasm.js','vendor/tesseract/tesseract-core-simd.wasm.js','vendor/tesseract/tesseract-core.wasm.js','vendor/tesseract/fra.traineddata.gz'],pdf:['vendor/pdfjs/pdf.min.js','vendor/pdfjs/pdf.worker.min.js']};
 async function engStatus(){const o={};try{const c=await caches.open(ENG_CACHE);for(const[k,L] of Object.entries(ENG_FILES)){let n=0;for(const p of L)if(await c.match(p))n++;o[k]=n===L.length?'ok':n?'partiel':'absent'}}catch(e){o.ocr=o.pdf='indisponible'}return o}
 const absURL=p=>new URL(p,location.href).href;
 ocrImage=async(src,onp)=>{
@@ -250,7 +225,6 @@ pdfText=async(bytes,onp)=>{
  for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i);let t=(await p.getTextContent()).items.map(x=>x.str).join(' ').trim();
   if(t.length<20){const vp=p.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;t=await ocrImage(c,x=>onp&&onp((i-1+x)/doc.numPages))}
   out+=t+'\n';onp&&onp(i/doc.numPages)}return out};
-/* --- design : navigation, papiers, scanner, réglages --- */
 const TABS2=[['home','🏠','Accueil'],['docs','🗂️','Papiers'],['add','➕','Ajouter'],['scan','📷','Scanner'],['biens','🚗','Biens'],['dos','📁','Dossiers'],['set','⚙️','Réglages']];
 render=()=>{const a=$('#app');if(!db){a.innerHTML='<main><div class="card"><div class="spin" style="border-color:#8884;border-top-color:#2457a6"></div></div></main>';return}
  if(!KEY){stopCam();return renderLock(a)}
@@ -280,7 +254,7 @@ vSet=()=>{_vSet2();const m=$('#m');
  <p class="muted"><small>L'installation télécharge les moteurs <u>une seule fois</u> depuis cdn.jsdelivr.net, dans une page séparée sans accès à votre coffre. Ensuite tout fonctionne hors ligne. Aucun de vos papiers n'est envoyé.</small></p>
  <a class="btn" href="installer.html" target="_blank" rel="noopener">Installer / gérer les moteurs</a></div>
  <div class="card"><b>Double serrure</b><label><input type="checkbox" id="dbl"> Exiger aussi mon mot de passe avec la biométrie</label><small>Protège contre la contrainte physique. Nécessite la biométrie activée.</small></div>`);
- engStatus().then(s=>{const pill=v=>`<span class="pill ${v==='ok'?'ok':v==='partiel'?'mid':'no'}">${v==='ok'?'installé':v}</span>`;$('#eng').innerHTML=`OCR (Tesseract, français) ${pill(s.ocr)}<br>Lecture PDF (PDF.js) ${pill(s.pdf)}`;
+ engStatus().then(s=>{const pill=v=>`<span class="pill ${v==='ok'?'ok':v==='partiel'?'mid':'no'}">${v==='ok'?'installé':v}</span>`;const e1=$('#eng');if(e1)e1.innerHTML=`OCR (Tesseract, français) ${pill(s.ocr)}<br>Lecture PDF (PDF.js) ${pill(s.pdf)}`;
   const rows=[['Chiffrement AES-256-GCM actif',!!CFG],['Biométrie PRF activée',!!(CFG&&CFG.prf)],['Double serrure',!!(CFG&&CFG.dbl)],['Verrouillage auto après '+SET.idle+' min',SET.idle<=10],['Moteurs OCR/PDF installés localement',s.ocr==='ok'&&s.pdf==='ok'],['Connexions sortantes bloquées dans l\'app (CSP)',true]];
-  $('#secl').innerHTML=rows.map(([l,v])=>`<div>${v?'✅':'⬜'} ${esc(l)}</div>`).join('')});
+  const e2=$('#secl');if(e2)e2.innerHTML=rows.map(([l,v])=>`<div>${v?'✅':'⬜'} ${esc(l)}</div>`).join('')});
  const d=$('#dbl');d.checked=!!(CFG&&CFG.dbl);d.onchange=async()=>{if(d.checked&&!CFG.prf){d.checked=false;return toast('Activez d\'abord la biométrie.')}const c=await getOne('cfg','cfg');c.dbl=d.checked;await T(['cfg'],'readwrite',t=>t.objectStore('cfg').put(c));CFG=c;toast(d.checked?'Double serrure activée':'Double serrure désactivée')}};

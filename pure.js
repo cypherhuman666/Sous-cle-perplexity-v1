@@ -47,8 +47,6 @@ SC.buildPDF=pages=>{const parts=[],offs=[];let len=0;const te=new TextEncoder();
  for(let i=1;i<=N;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
  push(x+'trailer\n<</Size '+(N+1)+' /Root 1 0 R>>\nstartxref\n'+xo+'\n%%EOF');
  const out=new Uint8Array(len);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out};
-
-/* ===== v1.1 : CSV, montants, dates, ICS, abonnements, véhicules ===== */
 SC.csv=text=>{text=String(text).replace(/^\uFEFF/,'');const first=text.split(/\r?\n/)[0]||'',cnt=c=>first.split(c).length;const d=cnt(';')>cnt(',')?';':cnt('\t')>cnt(',')?'\t':',';
  const rows=[];let row=[],f='',q=false;
  for(let i=0;i<text.length;i++){const c=text[i];

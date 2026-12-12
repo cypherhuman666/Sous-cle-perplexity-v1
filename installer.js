@@ -2,7 +2,7 @@
 const CACHE='souscle-engines',CDN='https://cdn.jsdelivr.net/npm/',LS='sc_eng';
 const T1='tesseract.js@5.1.1/dist/',T2='tesseract.js-core@5.1.1/',P='pdfjs-dist@3.11.174/build/';
 const ENG=[
- {id:'ocr',name:'OCR : Tesseract.js 5.1.1 + français',files:[['vendor/tesseract/tesseract.min.js',T1+'tesseract.min.js'],['vendor/tesseract/worker.min.js',T1+'worker.min.js'],['vendor/tesseract/tesseract-core-simd-lstm.wasm.js',T2+'tesseract-core-simd-lstm.wasm.js'],['vendor/tesseract/tesseract-core-lstm.wasm.js',T2+'tesseract-core-lstm.wasm.js'],['vendor/tesseract/fra.traineddata.gz','@tesseract.js-data/fra@1.0.0/4.0.0_best_int/fra.traineddata.gz']]},
+ {id:'ocr',name:'OCR : Tesseract.js 5.1.1 + français',files:[['vendor/tesseract/tesseract.min.js',T1+'tesseract.min.js'],['vendor/tesseract/worker.min.js',T1+'worker.min.js'],['vendor/tesseract/tesseract-core-simd-lstm.wasm.js',T2+'tesseract-core-simd-lstm.wasm.js'],['vendor/tesseract/tesseract-core-lstm.wasm.js',T2+'tesseract-core-lstm.wasm.js'],['vendor/tesseract/tesseract-core-simd.wasm.js',T2+'tesseract-core-simd.wasm.js'],['vendor/tesseract/tesseract-core.wasm.js',T2+'tesseract-core.wasm.js'],['vendor/tesseract/fra.traineddata.gz','@tesseract.js-data/fra@1.0.0/4.0.0_best_int/fra.traineddata.gz']]},
  {id:'pdf',name:'Lecture PDF : PDF.js 3.11.174',files:[['vendor/pdfjs/pdf.min.js',P+'pdf.min.js'],['vendor/pdfjs/pdf.worker.min.js',P+'pdf.worker.min.js']]}];
 const $=s=>document.querySelector(s),H=()=>{try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return{}}},setH=h=>localStorage.setItem(LS,JSON.stringify(h));
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};

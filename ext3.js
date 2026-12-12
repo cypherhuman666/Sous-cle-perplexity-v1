@@ -1,5 +1,4 @@
 "use strict";
-/* ===== Sous Clé 1.2 : saisie en 3 secondes, un chiffre qui rassure, un accueil agréable ===== */
 const APPV2='1.2.0';
 const EMO={Courses:'🛒',Logement:'🏠',Transport:'🚗',Santé:'💊',Loisirs:'🎬',Abonnements:'🔁',Impôts:'🏛️',Enfants:'🧒',Épargne:'🐷',Revenus:'💰',Autre:'✨'};
 const PAL=['#2457a6','#e07a1f','#2e9e5b','#c0392b','#8e5bd0','#13a3b5','#d4a017','#7a8699','#d6478f','#5b8c2a','#a0522d'];
@@ -8,7 +7,6 @@ function toastU(msg,label,fn){const t=document.createElement('div');t.className=
  b.onclick=async()=>{t.remove();try{await fn()}catch(e){}};t.append(b);document.body.appendChild(t);setTimeout(()=>t.remove(),5000)}
 const txs=()=>ENT.filter(e=>e.kind==='tx');
 function spendBy(m,maxDay){const o={};txs().filter(e=>(e.date||'').startsWith(m)&&num(e.montant)<0&&(!maxDay||+e.date.slice(8,10)<=maxDay)).forEach(e=>{const c=e.cat||'Autre';o[c]=(o[c]||0)-num(e.montant)});return o}
-/* récurrentes (Cashew) */
 KINDS.rec={ico:'🔄',nom:'Opérations récurrentes',def:()=>({cat:'Logement',jour:'1',since:today()}),
  f:[['lib','Libellé *','text'],['montant','Montant € * (négatif = dépense)','number'],['cat','Catégorie','select',BCATS],['jour','Jour du mois (1-31) *','number']],
  row:e=>`<div class="card" data-id="${esc(e.id)}"><b>${EMO[e.cat]||'✨'} ${esc(e.lib)}</b><br><small>${eur(e.montant)} le ${esc(e.jour)} de chaque mois</small></div>`,
@@ -21,7 +19,6 @@ async function genRec(){const R=ENT.filter(e=>e.kind==='rec');if(!R.length)retur
   if(ch)upd.push({...r,done:[...done]})}
  if(out.length){await saveEntBulk(out);for(const u of upd)await saveEnt(u);toast(out.length+' opération(s) récurrente(s) ajoutée(s)')}}
 const _la4=loadAll;loadAll=async()=>{await _la4();genRec().catch(()=>plog('rec-fail'))};
-/* saisie rapide : feuille avec pavé numérique */
 let QA=null;
 function closeSheet(){const s=$('#sh');if(s)s.remove()}
 function openSheet(){closeSheet();const rec={};txs().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,80).forEach(e=>{const k=e.lib;if(!k)return;(rec[k]=rec[k]||{n:0,cat:e.cat,sg:num(e.montant)<0?-1:1}).n++});
@@ -47,7 +44,6 @@ function openSheet(){closeSheet();const rec={};txs().sort((a,b)=>b.date.localeCo
  $('#qs').onclick=async()=>{const v=parseFloat(QA.amt.replace(',','.'));if(!(v>0))return;const cat=QA.sg>0?'Revenus':QA.cat,e={id:uid(),kind:'tx',date:QA.date,lib:(QA.lib||'').trim()||cat,montant:(QA.sg*v).toFixed(2),cat};
   try{await saveEnt(e);buzz(15);closeSheet();toastU((QA.sg<0?'Dépense':'Revenu')+' '+eur(v)+' ajouté ✓','Annuler',async()=>{await delEnt(e.id);render()});if(['home','budget'].includes(tab))render()}catch(x){toast(x.message)}};
  upd()}
-/* graphiques SVG légers */
 function donut(by){const tot=sumO(by);if(!tot)return'';let off=25;const E=Object.entries(by).sort((a,b)=>b[1]-a[1]);
  const arcs=E.map(([c,v],i)=>{const p=v/tot*100,s=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${PAL[i%PAL.length]}" stroke-width="6" stroke-dasharray="${p.toFixed(2)} ${(100-p).toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}"/>`;off-=p;return s}).join('');
  return`<div class="row" style="align-items:center"><svg viewBox="0 0 42 42" width="132" height="132" role="img" aria-label="Répartition des dépenses">${arcs}<text x="21" y="22.5" text-anchor="middle" font-size="5" font-weight="700" fill="currentColor">${Math.round(tot)} €</text></svg>
@@ -57,7 +53,7 @@ function bars6(){const t=today(),ms=[];for(let i=5;i>=0;i--)ms.push(SC.addMonths
 function insights(){const t=today(),d=+t.slice(8,10),cur=spendBy(t.slice(0,7)),prev=spendBy(SC.addMonths(t,-1).slice(0,7),d),L=[],a=sumO(cur),b=sumO(prev);
  if(a>0&&b>0){const p=Math.round((a-b)/b*100);L.push(p<=0?`📉 ${-p} % de moins que le mois dernier à la même date. Bravo.`:`📈 ${p} % de plus que le mois dernier à la même date.`)}
  let best=null;for(const c of Object.keys(cur)){const df=cur[c]-(prev[c]||0);if(df>20&&(!best||df>best[1]))best=[c,df]}if(best)L.push(`${EMO[best[0]]||'•'} ${best[0]} : +${Math.round(best[1])} € vs. le mois dernier.`);
- const days=new Set(txs().map(e=>e.date));let n=0,k=days.has(t)?t:SC.addDays(t,-1);while(days.has(k)&&n<400){n++;k=SC.addDays(k,-1)}if(n>=2)L.push(`🔥 ${n} jours de suite à jour. Continuez !`);return L.slice(0,3)}
+ const dset=new Set(txs().map(e=>e.date));let n=0,k=dset.has(t)?t:SC.addDays(t,-1);while(dset.has(k)&&n<400){n++;k=SC.addDays(k,-1)}if(n>=2)L.push(`🔥 ${n} jours de suite à jour. Continuez !`);return L.slice(0,3)}
 function hero(){const now=new Date(),dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),left=dim-now.getDate()+1,spent=sumO(spendBy(today().slice(0,7))),budget=num(SET.budget)||sumO(SET.envs||{});
  if(!budget)return`<div class="card hero"><small>Pour démarrer : votre budget du mois</small><div class="row"><input id="hb" type="number" inputmode="decimal" placeholder="ex. 2000"><button id="hbs">Valider</button></div><small>Un seul chiffre suffit. Sous Clé calcule ce que vous pouvez dépenser par jour.</small></div>`;
  const rest=budget-spent,per=rest/left,p=Math.max(0,Math.min(100,spent/budget*100));
@@ -74,7 +70,6 @@ vHome=()=>{_vHome3();const old=$('#m').innerHTML,A=agenda().map(a=>({...a,j:days
 const _vBudget4=vBudget;
 vBudget=()=>{_vBudget4();const by=spendBy(BV.m),c=$('#m').querySelectorAll('.card')[0];if(c&&sumO(by))c.insertAdjacentHTML('afterend',`<div class="card"><b>Répartition</b>${donut(by)}</div>`);
  $('#m').querySelector('h2').insertAdjacentHTML('afterend','<button class="sec" id="gr2">🔄 Opérations récurrentes</button>');$('#gr2').onclick=()=>{EV={kind:'rec',edit:null};tab='ent';render()}};
-/* navigation : bouton + central */
 const TABS5=[['home','🏠','Accueil'],['docs','🗂️','Papiers'],['fab','＋','Ajouter'],['budget','📊','Budget'],['plus','☰','Plus']],MAIN5=['home','docs','add','scan','budget','plus'];
 render=()=>{const a=$('#app');if(!db){a.innerHTML='<main><div class="card"><div class="spin" style="border-color:#8884;border-top-color:#2457a6"></div></div></main>';return}
  if(!KEY){stopCam();closeSheet();return renderLock(a)}

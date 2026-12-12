@@ -1,5 +1,4 @@
 "use strict";
-/* ===== Sous Clé 1.1 : modules inspirés des meilleures applis open source ===== */
 const APPV='1.1.0',ENT=[],BCATS=['Courses','Logement','Transport','Santé','Loisirs','Abonnements','Impôts','Enfants','Épargne','Revenus','Autre'];
 const emptyH=(i,t)=>`<div class="empty"><b>${i}</b>${t}</div>`,num=x=>Number(x)||0;
 let EV={kind:null,edit:null},BV={m:new Date().toISOString().slice(0,7)};
@@ -12,12 +11,10 @@ async function delEnt(id){await T(['recs'],'readwrite',t=>t.objectStore('recs').
 const _la3=loadAll;
 loadAll=async()=>{await _la3();ENT.length=0;const keep=[];for(const r of RECS){if(r.kind){ENT.push(r);idxDel(r.id)}else keep.push(r)}RECS=keep;notifyDue()};
 const _lock3=lock;lock=()=>{ENT.length=0;_lock3()};
-/* règles automatiques (Paperless : « matching rules ») */
 const _ex=SC.extract;
 SC.extract=(t,p)=>{const x=_ex(t,p),n=SC.norm(t);for(const r of(SET.rules||[])){const w=SC.norm(r.mot);if(!w)continue;const i=n.indexOf(w);if(i<0)continue;
  if(r.cat&&CATS.includes(r.cat))x.cat={val:r.cat,conf:.95};if(r.pour&&(p||[]).includes(r.pour))x.pour={val:r.pour,src:{from:i,to:i+w.length},conf:.95}}return x};
 const bcatOf=(lbl,amt)=>{const n=SC.norm(lbl);for(const r of(SET.brules||[]))if(r.mot&&n.includes(SC.norm(r.mot)))return r.cat;return amt>0?'Revenus':'Autre'};
-/* définitions des modules */
 const fld=(f,v)=>{const[k,l,t,o]=f,id='e_'+k;
  if(t==='select')return`<label>${l}<select id="${id}">${o.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
  if(t==='check')return`<label><input type="checkbox" id="${id}" ${v?'checked':''}> ${l}</label>`;
@@ -43,7 +40,6 @@ const KINDS={
  tx:{ico:'💶',nom:'Opération',back:'budget',def:()=>({date:today(),cat:'Autre'}),
   f:[['date','Date *','date'],['lib','Libellé *','text'],['montant','Montant € * (négatif = dépense)','number'],['cat','Catégorie','select',BCATS],['notes','Notes','text']],
   pre:o=>{if(o.cat==='Autre')o.cat=bcatOf(o.lib,num(o.montant))}}};
-/* liste / formulaire génériques */
 function vEnt(kind){const K=KINDS[kind],m=$('#m');if(EV.edit!==null)return entForm(kind,EV.edit);
  const L=ENT.filter(e=>e.kind===kind).sort(K.sort||((a,b)=>(b.date||'').localeCompare(a.date||'')));
  m.innerHTML=`<h2 style="margin:4px 0">${K.ico} ${K.nom}</h2>${K.sum?K.sum(L):''}<button id="add">＋ Ajouter</button><div class="list">${L.map(K.row).join('')||emptyH(K.ico,'Rien pour l\'instant.')}</div>`;
@@ -56,11 +52,10 @@ function vEnt(kind){const K=KINDS[kind],m=$('#m');if(EV.edit!==null)return entFo
 function entForm(kind,id){const K=KINDS[kind],m=$('#m'),isNew=id==='new';let e=isNew?{id:uid(),kind,...(K.def?K.def():{})}:ENT.find(x=>x.id===id);
  const back=()=>{EV.edit=null;tab=K.back||'ent';render()};if(!e)return back();
  m.innerHTML=`<div class="card"><h3>${K.ico} ${isNew?'Nouveau':'Modifier'}</h3>${K.f.map(f=>fld(f,e[f[0]])).join('')}<button id="sv">Enregistrer</button><button class="sec" id="cn">Annuler</button>${isNew?'':'<button class="danger" id="dl">Supprimer</button>'}<p id="err" class="late"></p></div>`;
- $('#cn').onclick=back;if($('#dl'))$('#dl').onclick=async()=>{if(confirm('Supprimer ?')){await delEnt(e.id);toast('Supprimé');back()}};
+ $('#cn').onclick=back;if($('#dl'))$('#dl').onclick=async()=>{if(confirm('Supprimer ?')){await delEnt(e.id);back()}};
  $('#sv').onclick=async()=>{try{const o={...e};for(const f of K.f){const el=$('#e_'+f[0]);const v=f[2]==='check'?el.checked:el.value.trim();
    if(/\*/.test(f[1])&&!v)throw new Error('Champ obligatoire : '+f[1].replace(/ \*.*/,''));if(f[2]==='number'&&v!==''&&!isFinite(+v))throw new Error('Nombre invalide : '+f[1].replace(/ \*.*/,''));o[f[0]]=v}
    if(K.pre)K.pre(o);await saveEnt(o);toast('Enregistré ✓');back()}catch(x){$('#err').textContent=x.message}}}
-/* agenda unifié */
 function vehLatest(e){return!ENT.some(o=>o.kind==='veh'&&o.id!==e.id&&o.bien===e.bien&&o.type===e.type&&((o.date||'')>(e.date||'')||((o.date||'')===(e.date||'')&&num(o.km)>num(e.km))))}
 function agenda(){const A=[],t=today();
  RECS.forEach(r=>{if(r.echeance)A.push({date:r.echeance,title:r.titre,src:'Papier',ico:'📄'})});
@@ -88,7 +83,6 @@ function vCal(){const m=$('#m'),A=agenda().map(a=>({...a,j:days(a.date)})).filte
 async function notifyDue(){try{if(!SET.notif||!('Notification'in window)||Notification.permission!=='granted'||SET.lastNotif===today())return;
  const A=agenda().map(a=>({...a,j:days(a.date)})).filter(a=>a.j>=0&&a.j<=7).slice(0,5);if(!A.length)return;SET.lastNotif=today();saveSettings();
  const reg=await navigator.serviceWorker.ready;reg.showNotification(A.length+' échéance(s) cette semaine',{body:SET.notifDetail?A.map(a=>a.title).join('\n'):'Ouvrez Sous Clé pour le détail.',tag:'souscle-due',icon:'icon.svg'})}catch(e){}}
-/* budget : enveloppes + import CSV (Actual Budget / Firefly III) */
 function vBudget(){const m=$('#m'),TX=ENT.filter(e=>e.kind==='tx'),L=TX.filter(e=>(e.date||'').startsWith(BV.m)).sort((a,b)=>b.date.localeCompare(a.date));
  const inc=L.filter(e=>num(e.montant)>0).reduce((a,e)=>a+num(e.montant),0),exp=L.filter(e=>num(e.montant)<0).reduce((a,e)=>a-num(e.montant),0),by={};
  L.filter(e=>num(e.montant)<0).forEach(e=>{by[e.cat||'Autre']=(by[e.cat||'Autre']||0)-num(e.montant)});
@@ -114,7 +108,6 @@ function impUI(text,TX){const rows=SC.csv(text).slice(0,5001);if(rows.length<2)r
    if(!d||!lb||isNaN(a)){bad++;continue}const k=key(d,a,lb);if(seen.has(k)){dup++;continue}seen.add(k);nw.push({id:uid(),kind:'tx',date:d,lib:lb.slice(0,120),montant:a.toFixed(2),cat:bcatOf(lb,a)})}
   $('#ic_res').innerHTML=`<p><b>${nw.length}</b> nouvelle(s) · ${dup} doublon(s) · ${bad} ligne(s) ignorée(s)</p>${nw.length?`<button id="ic_ok">Importer ${nw.length} opération(s)</button>`:''}`;
   if($('#ic_ok'))$('#ic_ok').onclick=()=>busy('Import chiffré…',async()=>{try{await saveEntBulk(nw);toast(nw.length+' opérations importées ✓');vBudget()}catch(e){toast(e.message)}})}}
-/* règles automatiques */
 function vRules(){const m=$('#m'),rl=(SET.rules||[]).map(r=>[r.mot,r.cat,r.pour].filter(Boolean).join(' => ')).join('\n'),bl=(SET.brules||[]).map(r=>r.mot+' => '+r.cat).join('\n');
  m.innerHTML=`<h2 style="margin:4px 0">⚙️ Règles automatiques</h2><div class="card"><b>Papiers</b><p class="muted"><small>Une règle par ligne : <code>mot => Catégorie => Personne</code> (personne facultative). Si le texte lu contient le mot, la catégorie et la personne sont proposées. Catégories : ${CATS.join(', ')}.</small></p><textarea id="r1" rows="6">${esc(rl)}</textarea></div>
  <div class="card"><b>Budget</b><p class="muted"><small><code>mot => Catégorie</code> — ex. <code>leclerc => Courses</code>. Catégories : ${BCATS.join(', ')}.</small></p><textarea id="r2" rows="6">${esc(bl)}</textarea></div><button id="sv">Enregistrer</button><p id="msg" class="muted"></p>`;
@@ -122,7 +115,6 @@ function vRules(){const m=$('#m'),rl=(SET.rules||[]).map(r=>[r.mot,r.cat,r.pour]
   for(const l of $('#r1').value.split('\n')){if(!l.trim())continue;const[a,b,c]=l.split('=>').map(s=>s.trim());if(a&&CATS.includes(b)&&(!c||SET.persons.includes(c)))p1.push({mot:a,cat:b,pour:c||''});else bad++}
   for(const l of $('#r2').value.split('\n')){if(!l.trim())continue;const[a,b]=l.split('=>').map(s=>s.trim());if(a&&BCATS.includes(b))p2.push({mot:a,cat:b});else bad++}
   SET.rules=p1;SET.brules=p2;await saveSettings();$('#msg').textContent=`${p1.length+p2.length} règle(s) enregistrée(s)${bad?' · '+bad+' ligne(s) invalide(s) ignorée(s)':''}.`;toast('Enregistré ✓')}}
-/* accueil : alertes + dossier essentiel */
 function essentiel(){const it=[];SET.persons.forEach(p=>it.push({l:'Identité de '+p,ok:RECS.some(r=>r.cat==='Identité'&&r.pour===p)}));
  [['Avis d\'imposition','Impôts'],['Mutuelle / santé','Santé'],['Contrat d\'assurance','Assurance'],['Justificatif de domicile','Logement']].forEach(([l,c])=>it.push({l,ok:RECS.some(r=>r.cat===c)}));
  const ok=it.filter(i=>i.ok).length;return{pct:Math.round(ok/it.length*100),miss:it.filter(i=>!i.ok).map(i=>i.l)}}
@@ -130,14 +122,12 @@ const _vHome3=vHome;
 vHome=()=>{_vHome3();const A=agenda().map(a=>({...a,j:days(a.date)})).filter(a=>a.j<=14&&a.j>=-90).slice(0,8),E=essentiel();
  $('#m').insertAdjacentHTML('afterbegin',`<div class="card"><b>🔔 À surveiller</b>${A.map(a=>`<div>${a.ico} ${esc(a.title)}<br><small class="${a.j<0?'late':a.j<=7?'soon':'muted'}">${esc(a.src)} · ${esc(a.date)} · ${a.j<0?'dépassé':a.j===0?'aujourd\'hui':'dans '+a.j+' j'}</small></div>`).join('')||'<p class="ok">Rien d\'urgent. 🎉</p>'}</div>
  <div class="card"><b>Dossier essentiel</b> <span class="pill ${E.pct>=80?'ok':E.pct>=50?'mid':'no'}">${E.pct} %</span><div class="bar"><div class="fill" style="width:${E.pct}%"></div></div><small>${E.miss.length?'Manque : '+E.miss.map(esc).join(', '):'Tout est là.'}</small></div>`)};
-/* papiers : étiquettes (#mot) et vues enregistrées (Paperless : saved views) */
 const _vDocs3=vDocs;
 vDocs=()=>{_vDocs3();const tags={};RECS.forEach(r=>(String(r.notes||'').match(/#[\p{L}\p{N}_-]+/gu)||[]).forEach(t=>tags[t.toLowerCase()]=(tags[t.toLowerCase()]||0)+1));const V=SET.views||[];
  $('#tm').insertAdjacentHTML('beforebegin',`<div id="chips">${V.map((v,i)=>`<span class="tag" data-v="${i}">⭐ ${esc(v.nom)}</span>`).join('')}${Object.keys(tags).slice(0,15).map(t=>`<span class="tag" data-t="${esc(t)}">${esc(t)} ${tags[t]}</span>`).join('')}</div><button class="ghost" id="svv">⭐ Enregistrer cette recherche</button>`);
- const fire=()=>{$('#q').dispatchEvent(new Event('input'))},ch=['fc','fp'];
+ const fire=()=>{$('#q').dispatchEvent(new Event('input'))};
  $('#chips').onclick=e=>{const s=e.target.closest('.tag');if(!s)return;if(s.dataset.t){$('#q').value=s.dataset.t;fire()}else{const v=V[+s.dataset.v];$('#q').value=v.q;$('#fc').value=v.cat;$('#fp').value=v.pour;fire()}};
  $('#svv').onclick=async()=>{const nom=prompt('Nom de la vue ?');if(!nom)return;SET.views=[...V,{nom:nom.slice(0,30),q:$('#q').value,cat:$('#fc').value,pour:$('#fp').value}].slice(-12);await saveSettings();toast('Vue enregistrée ✓');vDocs()}};
-/* menu « Plus » + recherche globale + navigation */
 const PLUS=[['biens','🏷️','Biens'],['ent:veh','🚗','Véhicules'],['ent:inv','📦','Inventaire'],['ent:abo','🔁','Abonnements'],['dos','📁','Dossiers'],['ent:sec','🔑','Coffre d\'infos'],['cal','📆','Agenda & exports'],['rules','🤖','Règles auto'],['set','🛡️','Réglages']];
 function vPlus(){const m=$('#m');m.innerHTML=`<input id="gq" type="search" placeholder="🔎 Recherche globale…" autocomplete="off"><div id="gr" class="list"></div><div class="grid">${PLUS.map(([k,i,l])=>`<button class="tile" data-go="${k}"><i>${i}</i>${l}</button>`).join('')}</div><p class="muted"><small>Sous Clé ${APPV}</small></p>`;
  m.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;if(k.startsWith('ent:')){EV={kind:k.slice(4),edit:null};tab='ent'}else tab=k;render()});
